@@ -25,9 +25,10 @@ on:
       CONFIG_FILE:
         description: '请选择[seed文件夹内]的配置文件'
         required: true
-        default: 'x86_64'
+        default: 'h3c_magic-nx30-pro'
         type: choice
         options:
+          - 'h3c_magic-nx30-pro'
           - 'x86_64'
           - 'armsr_rootfs_tar_gz'
       INFORMATION_NOTICE:
