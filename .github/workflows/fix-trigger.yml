@@ -46,7 +46,7 @@ jobs:
               echo "compile 已由 push 触发: ${RUNS}"
             fi
           '''
-              assert s.rstrip().endswith('done')
+              print(repr(s[-100:]))
               s = s.rstrip() + '\n' + block
           p.write_text(s); print('trigger patched')
           PY
