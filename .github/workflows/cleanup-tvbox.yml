@@ -1,0 +1,92 @@
+name: cleanup-tvbox (temporary)
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: dry run only
+        type: boolean
+        default: true
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.REPO_TOKEN || github.token }}
+          fetch-depth: 0
+      - name: Remove TV box workflows and models
+        env:
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          set -eu
+          echo "=== build tree (maxdepth 4) ==="
+          find build -maxdepth 4 | sort | head -n 300
+          echo "=== build TV-box candidate paths ==="
+          find build \( -iname '*amlogic*' -o -iname '*rockchip*' -o -iname '*s905*' -o -iname '*s912*' -o -iname '*s922*' -o -iname '*rk33*' -o -iname '*rk35*' -o -iname '*phicomm*n1*' -o -iname '*n1*box*' -o -iname '*armvirt*' -o -iname '*aarch64*' \) | sort
+          echo "=== build files mentioning TV box ==="
+          grep -RIlE 'amlogic|rockchip|s905|s922|phicomm_n1|rk3399|rk3568|rk3588' build/ 2>/dev/null | head -n 100 || true
+          echo "=== refs before ==="
+          grep -RnE 'institution|packaging|common-aarch|amlogic' .github/workflows/ .github/actions/*/action.yml .github/actions/*/action.yaml 2>/dev/null | grep -v cleanup-tvbox | head -n 100 || true
+          cat > /tmp/clean.py <<'PY'
+          import os, re, glob, shutil
+          for p in ['.github/workflows/institution.yml', '.github/workflows/packaging.yml']:
+            if os.path.exists(p): os.remove(p); print('deleted', p)
+          for p in ['.github/actions/amlogic-s9xxx-openwrt', '.github/actions/common-aarch']:
+            if os.path.isdir(p): shutil.rmtree(p); print('deleted dir', p)
+          # remove workflow steps referencing deleted actions
+          for path in sorted(glob.glob('.github/workflows/*.yml')):
+            if path.endswith('cleanup-tvbox.yml'): continue
+            lines = open(path).read().split('\n')
+            out = []; i = 0; changed = False
+            while i < len(lines):
+              m = re.match(r'^(\s*)- (name:|uses:)', lines[i])
+              if m:
+                indent = len(m.group(1)); j = i + 1
+                while j < len(lines):
+                  ln = lines[j]
+                  if ln.strip():
+                    li = len(ln) - len(ln.lstrip())
+                    if li < indent or (li == indent and ln.lstrip().startswith('- ')):
+                      break
+                  j += 1
+                block = '\n'.join(lines[i:j])
+                if 'common-aarch' in block or 'amlogic-s9xxx' in block:
+                  print('removed step in', path, ':', lines[i].strip())
+                  changed = True; i = j; continue
+              out.append(lines[i]); i += 1
+            if changed: open(path, 'w').write('\n'.join(out))
+          # delete TV-box model paths under build/
+          pat = re.compile(r'(amlogic|rockchip|s905|s912|s922|rk3318|rk3328|rk3399|rk3528|rk3566|rk3568|rk3588|phicomm[_-]?n1|n1[_-]?box|armvirt)', re.I)
+          for root, dirs, files in os.walk('build', topdown=False):
+            for fn in files:
+              p = os.path.join(root, fn)
+              if pat.search(fn):
+                os.remove(p); print('deleted build file', p)
+            for d in dirs:
+              p = os.path.join(root, d)
+              if pat.search(d) and os.path.isdir(p):
+                shutil.rmtree(p); print('deleted build dir', p)
+          PY
+          python3 /tmp/clean.py
+          echo "=== YAML parse check ==="
+          ruby -ryaml -e 'Dir[".github/workflows/*.yml"].each { |f| YAML.load_file(f); puts "ok #{f}" }'
+          echo "=== refs after (workflows + action files) ==="
+          grep -RnE 'institution|packaging|common-aarch|amlogic|rockchip' .github/workflows/ .github/actions/*/action.yml .github/actions/*/action.yaml 2>/dev/null | grep -v cleanup-tvbox | head -n 100 || true
+          echo "=== refs in common-main scripts (report only) ==="
+          grep -RnE 'common-aarch|amlogic|packaging\.yml|institution\.yml' .github/actions/common-main/ -I 2>/dev/null | head -n 50 || true
+          echo "=== diff stat ==="
+          git add -A
+          git diff --cached --stat | tail -n 30
+          echo "deleted files:"
+          git diff --cached --name-only --diff-filter=D | head -n 100
+          echo "modified files:"
+          git diff --cached --name-only --diff-filter=M
+          if [ "$DRY" = "true" ]; then echo "DRY RUN: not committing"; exit 0; fi
+          rm -f .github/workflows/cleanup-tvbox.yml
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "remove TV box workflows and models [skip ci]"
+          git push origin HEAD:main
