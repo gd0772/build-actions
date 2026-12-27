@@ -58,7 +58,7 @@ jobs:
             'ncipollo/release-action@v1': './.github/actions/release-action',
             'ophub/amlogic-s9xxx-openwrt@main': './.github/actions/amlogic-s9xxx-openwrt',
             'git clone -q --single-branch --depth=1 --branch=main https://github.com/281677160/common "${LINSHI_COMMON}"': '{ mkdir -p "${LINSHI_COMMON}" && cp -a "$GITHUB_WORKSPACE/.github/actions/common-main/." "${LINSHI_COMMON}/"; }',
-            'https://raw.githubusercontent.com/281677160/common/main/': 'https://raw.githubusercontent.com/gd0772/build-actions/main/.github/actions/common-main/',
+            'https://raw.githubusercontent.com/281677160/common/main/': 'https://raw.githubusercontent.com/gd0772/build-actions/main/.github/actions/common-main/',             'https://github.com/281677160/common/raw/main/': 'https://raw.githubusercontent.com/gd0772/build-actions/main/.github/actions/common-main/',             'git clone --depth=1 https://github.com/281677160/common "${LINSHI_COMMON}"': '{ mkdir -p "${LINSHI_COMMON}" && cp -a "$GITHUB_WORKSPACE/.github/actions/common-main/." "${LINSHI_COMMON}/"; }',
           }
           def fix_text(t):
             for k, v in MAP.items():
@@ -119,7 +119,7 @@ jobs:
           echo "=== uses after ==="
           grep -RhoE 'uses:[[:space:]]*[^[:space:]#]+' .github/workflows/ .github/actions/*/action.yml .github/actions/*/action.yaml 2>/dev/null | grep -v vendor-actions | sort | uniq -c || true
           echo "=== unknown external uses ==="
-          grep -RhoE 'uses:[[:space:]]*[^[:space:]#]+' .github/workflows/ .github/actions/*/action.yml .github/actions/*/action.yaml 2>/dev/null | sed -E 's/.*uses:[[:space:]]*//' | sort -u | grep -vE '^(actions/|\./|docker://)' > /tmp/unknown.txt || true
+          grep -RhoE 'uses:[[:space:]]*[^[:space:]#]+' .github/workflows/ .github/actions/*/action.yml .github/actions/*/action.yaml --exclude='vendor-actions.yml' 2>/dev/null | sed -E 's/.*uses:[[:space:]]*//' | sort -u | grep -vE '^(actions/|\./|docker://)' > /tmp/unknown.txt || true
           cat /tmp/unknown.txt
           echo "=== upstream refs excl README node_modules common-main ==="
           grep -RnE '281677160|danshui-git|stupidloud|ncipollo|ophub' .github/workflows/ .github/actions/ --exclude-dir=node_modules --exclude-dir=common-main --exclude-dir=amlogic-s9xxx-openwrt --exclude='README*' --exclude='LICENSE*' --exclude='vendor-actions.yml' | head -n 80 || true
