@@ -18,7 +18,7 @@ jobs:
           p = pathlib.Path('.github/actions/common-trigger/action.yml')
           s = p.read_text()
           # remove wrongly appended tail after branding
-          idx = s.find('\n# push ')
+          s = re.sub(chr(10)+'# push.*', chr(10), s, flags=re.S); idx = -1 #('\n# push ')
           if idx != -1:
               s = s[:idx] + '\n'
           # remove chmod -R line (any indent)
