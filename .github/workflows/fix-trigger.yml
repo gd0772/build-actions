@@ -1,0 +1,58 @@
+name: fix-trigger-temp
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.REPO_TOKEN }}
+      - name: patch
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path('.github')
+          for p in list(root.glob('workflows/*.yml')) + list(root.glob('actions/*/action.yml')):
+              if p.name == 'fix-trigger.yml':
+                  continue
+              s = p.read_text()
+              s2 = s.replace('actions/checkout@v4', 'actions/checkout@v7')
+              s2 = s2.replace('actions/upload-artifact@main', 'actions/upload-artifact@v7')
+              s2 = re.sub(r'actions/upload-artifact@v[0-9]+', 'actions/upload-artifact@v7', s2)
+              if s2 != s:
+                  p.write_text(s2); print('versions', p)
+          p = root/'workflows/compile.yml'
+          s = p.read_text()
+          if 'workflow_dispatch' not in s:
+              s = s.replace('on:\n', 'on:\n  workflow_dispatch:\n', 1)
+              p.write_text(s); print('compile dispatch added')
+          p = root/'actions/common-trigger/action.yml'
+          s = p.read_text()
+          s = s.replace('          chmod -R +x "$UPLOAD"\n', '')
+          s = s.replace('git add .', 'git add "build/${FOLDER_NAME}" ".github/workflows/compile.yml"')
+          if 'actions/workflows/compile.yml/dispatches' not in s:
+              block = '''
+            # push 未触发 compile 时显式 dispatch，避免重复触发
+            HEAD_SHA="$(git rev-parse HEAD)"
+            sleep 20
+            RUNS="$(curl -fsSL -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/runs?head_sha=${HEAD_SHA}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("total_count",0))' || echo 0)"
+            if [ "${RUNS}" = "0" ]; then
+              echo "push 未触发 compile，显式 dispatch"
+              curl -fsSL -X POST -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/dispatches" -d "{\\"ref\\":\\"${GIT_REFNAME}\\"}"
+            else
+              echo "compile 已由 push 触发: ${RUNS}"
+            fi
+          '''
+              assert s.rstrip().endswith('done')
+              s = s.rstrip() + '\n' + block
+          p.write_text(s); print('trigger patched')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows .github/actions
+          git diff --cached --stat
+          git commit -m "fix trigger compile dispatch and upgrade checkout/upload-artifact to v7 [skip ci]"
+          git push
