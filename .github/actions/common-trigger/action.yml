@@ -43,7 +43,7 @@ runs:
         cd "$UPLOAD"
         find "$UPLOAD" -type f -size +100M -exec rm -f {} \; || true
         git status
-        git add .
+        git add "build/${FOLDER_NAME}" ".github/workflows/compile.yml"
         git commit -m "${BANBEN_SHUOMING}"
         PUSH_SUCCESS=false
         RETRY_COUNT=0
@@ -55,7 +55,7 @@ runs:
           if [ $RETRY_COUNT -gt 1 ]; then
              echo "重置HEAD并重新添加文件..."
              git reset --hard HEAD
-             git add .
+             git add "build/${FOLDER_NAME}" ".github/workflows/compile.yml"
           fi
           if git push --force "https://${REPO_TOKEN}@github.com/${GIT_REPOSITORY}" HEAD:${GIT_REFNAME}; then
              PUSH_SUCCESS=true
@@ -100,3 +100,14 @@ runs:
 branding:
   icon: "terminal"
   color: "gray-dark"
+
+  # push 未触发 compile 时显式 dispatch，避免重复触发
+  HEAD_SHA="$(git rev-parse HEAD)"
+  sleep 20
+  RUNS="$(curl -fsSL -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/runs?head_sha=${HEAD_SHA}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("total_count",0))' || echo 0)"
+  if [ "${RUNS}" = "0" ]; then
+    echo "push 未触发 compile，显式 dispatch"
+    curl -fsSL -X POST -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/dispatches" -d "{\"ref\":\"${GIT_REFNAME}\"}"
+  else
+    echo "compile 已由 push 触发: ${RUNS}"
+  fi

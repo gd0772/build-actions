@@ -5,6 +5,7 @@
 
 name: 编译主程序
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -34,7 +35,7 @@ jobs:
 
     steps:
     - name: Checkout (for local actions)
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: 释放Ubuntu磁盘空间
       uses: ./.github/actions/free-disk-space
       with:
@@ -48,7 +49,7 @@ jobs:
         remove_folders: "/usr/share/swift /usr/share/miniconda /usr/share/az* /usr/share/glade* /usr/local/lib/node_modules /usr/local/share/chromium /usr/local/share/powershell"
         
     - name: 准备结束
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: 检测密匙/文件/版本
       uses: ./.github/actions/common-mishi
