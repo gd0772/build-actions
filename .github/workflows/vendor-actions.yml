@@ -21,8 +21,6 @@ jobs:
           DRY: ${{ inputs.dry_run }}
         run: |
           set -eu
-          echo "=== uses before ==="
-          grep -RhoE 'uses:[[:space:]]*[^[:space:]#]+' .github/workflows/ | sort | uniq -c || true
           mkdir -p .github/actions
           clone() {
             repo="$1"; branch="$2"; dest="$3"
@@ -33,13 +31,15 @@ jobs:
             cp -a /tmp/clone-src/. "$dest/"
             rm -rf "$dest/.git" "$dest/.github"
           }
-          for b in mishi message need trigger aarch cloud uploads main; do
+          for b in mishi message need trigger aarch cloud uploads yaoshi main; do
             clone 281677160/common "$b" ".github/actions/common-$b"
           done
           clone danshui-git/delete-releases-workflows main .github/actions/delete-releases-workflows
           clone danshui-git/free-disk-space main .github/actions/free-disk-space
           clone danshui-git/debugger-action main .github/actions/debugger-action
           clone stupidloud/cachewrtbuild main .github/actions/cachewrtbuild
+          clone ncipollo/release-action v1 .github/actions/release-action
+          clone ophub/amlogic-s9xxx-openwrt main .github/actions/amlogic-s9xxx-openwrt
           cat > /tmp/fix.py <<'PY'
           import os, re, glob
           MAP = {
@@ -50,16 +50,19 @@ jobs:
             '281677160/common@aarch': './.github/actions/common-aarch',
             '281677160/common@cloud': './.github/actions/common-cloud',
             '281677160/common@uploads': './.github/actions/common-uploads',
+            '281677160/common@yaoshi': './.github/actions/common-yaoshi',
             'danshui-git/delete-releases-workflows@main': './.github/actions/delete-releases-workflows',
             'danshui-git/free-disk-space@main': './.github/actions/free-disk-space',
             'danshui-git/debugger-action@main': './.github/actions/debugger-action',
             'stupidloud/cachewrtbuild@main': './.github/actions/cachewrtbuild',
+            'ncipollo/release-action@v1': './.github/actions/release-action',
+            'ophub/amlogic-s9xxx-openwrt@main': './.github/actions/amlogic-s9xxx-openwrt',
+            'git clone -q --single-branch --depth=1 --branch=main https://github.com/281677160/common "${LINSHI_COMMON}"': '{ mkdir -p "${LINSHI_COMMON}" && cp -a "$GITHUB_WORKSPACE/.github/actions/common-main/." "${LINSHI_COMMON}/"; }',
+            'https://raw.githubusercontent.com/281677160/common/main/': 'https://raw.githubusercontent.com/gd0772/build-actions/main/.github/actions/common-main/',
           }
           def fix_text(t):
             for k, v in MAP.items():
               t = t.replace(k, v)
-            t = re.sub(r'(?m)^(\s*)git clone[^\n]*281677160/common(?:\.git)?[ \t]+(\S+)[ \t]*$',
-                       r'\1mkdir -p \2 && cp -a "$GITHUB_WORKSPACE/.github/actions/common-main/." \2/', t)
             out = []
             for line in t.split('\n'):
               if 'if:' in line:
@@ -68,18 +71,18 @@ jobs:
               out.append(line)
             return '\n'.join(out)
           def insert_checkout(path, t):
-            lines = t.split('\n')
-            i = 0
+            lines = t.split('\n'); i = 0
             while i < len(lines):
               m = re.match(r'^(\s*)steps:\s*$', lines[i])
               if not m:
                 i += 1; continue
-              indent = len(m.group(1))
-              j = i + 1; block = []
+              indent = len(m.group(1)); j = i + 1; block = []
               while j < len(lines):
                 ln = lines[j]
-                if ln.strip() and (len(ln) - len(ln.lstrip())) <= indent:
-                  break
+                if ln.strip():
+                  li = len(ln) - len(ln.lstrip())
+                  if li < indent or (li == indent and not ln.lstrip().startswith('- ')):
+                    break
                 block.append(j); j += 1
               first_local = None; has_checkout_before = False; step_indent = None
               for k in block:
@@ -91,26 +94,26 @@ jobs:
                 if 'uses:' in lines[k] and 'actions/checkout' in lines[k] and first_local is None:
                   has_checkout_before = True
               if first_local is not None and not has_checkout_before and step_indent is not None:
-                ins = [step_indent + '- name: Checkout (for local actions)',
-                       step_indent + '  uses: actions/checkout@v4']
-                lines[i+1:i+1] = ins
-                print(f'inserted checkout in {path}')
-                i = j + len(ins)
+                ins = [step_indent + '- name: Checkout (for local actions)', step_indent + '  uses: actions/checkout@v4']
+                lines[i+1:i+1] = ins; print('inserted checkout in', path); i = j + len(ins)
               else:
                 i = j
             return '\n'.join(lines)
-          for path in sorted(glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml')):
-            if path.endswith('vendor-actions.yml'):
-              continue
+          for path in sorted(glob.glob('.github/workflows/*.yml')):
+            if path.endswith('vendor-actions.yml'): continue
             t = open(path).read(); orig = t
             t = insert_checkout(path, fix_text(t))
-            if t != orig:
-              open(path, 'w').write(t); print('modified workflow', path)
+            if t != orig: open(path,'w').write(t); print('modified workflow', path)
           for path in sorted(glob.glob('.github/actions/*/action.yml') + glob.glob('.github/actions/*/action.yaml')):
-            t = open(path).read(); orig = t
-            t = fix_text(t)
-            if t != orig:
-              open(path, 'w').write(t); print('modified action', path)
+            t = open(path).read(); orig = t; t = fix_text(t)
+            if t != orig: open(path,'w').write(t); print('modified action', path)
+          for root, dirs, files in os.walk('.github/actions/common-main'):
+            for fn in files:
+              p = os.path.join(root, fn)
+              try: t = open(p, encoding='utf-8').read()
+              except Exception: continue
+              orig = t; t = fix_text(t)
+              if t != orig: open(p,'w',encoding='utf-8').write(t); print('modified common-main', p)
           PY
           python3 /tmp/fix.py
           echo "=== uses after ==="
@@ -119,13 +122,12 @@ jobs:
           grep -RhoE 'uses:[[:space:]]*[^[:space:]#]+' .github/workflows/ .github/actions/*/action.yml .github/actions/*/action.yaml 2>/dev/null | sed -E 's/.*uses:[[:space:]]*//' | sort -u | grep -vE '^(actions/|\./|docker://)' > /tmp/unknown.txt || true
           cat /tmp/unknown.txt
           echo "=== upstream refs excl README node_modules common-main ==="
-          grep -RnE '281677160|danshui-git|stupidloud' .github/workflows/ .github/actions/ --exclude-dir=node_modules --exclude-dir=common-main --exclude='README*' --exclude='LICENSE*' --exclude='vendor-actions.yml' || true
+          grep -RnE '281677160|danshui-git|stupidloud|ncipollo|ophub' .github/workflows/ .github/actions/ --exclude-dir=node_modules --exclude-dir=common-main --exclude-dir=amlogic-s9xxx-openwrt --exclude='README*' --exclude='LICENSE*' --exclude='vendor-actions.yml' | head -n 80 || true
           echo "=== upstream refs in common-main ==="
-          grep -RnE '281677160|danshui-git|stupidloud' .github/actions/common-main/ -I --exclude='README*' --exclude='LICENSE*' | head -n 100 || true
+          grep -RnE '281677160|danshui-git|stupidloud' .github/actions/common-main/ -I --exclude='README*' --exclude='LICENSE*' | head -n 80 || true
           echo "=== workflow diff ==="
-          git diff -- .github/workflows/
+          git diff -- .github/workflows/ | head -n 300
           git add -A
-          git status --short | head -n 50
           echo "changed files: $(git diff --cached --name-only | wc -l)"
           du -sh .github/actions/*
           if [ "$DRY" = "true" ]; then echo "DRY RUN: not committing"; exit 0; fi
