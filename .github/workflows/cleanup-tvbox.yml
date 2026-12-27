@@ -58,7 +58,7 @@ jobs:
               out.append(lines[i]); i += 1
             if changed: open(path, 'w').write('\n'.join(out))
           # delete TV-box model paths under build/
-          pat = re.compile(r'(amlogic|rockchip|s905|s912|s922|rk3318|rk3328|rk3399|rk3528|rk3566|rk3568|rk3588|phicomm[_-]?n1|n1[_-]?box|armvirt)', re.I)
+          pat = re.compile(r'(amlogic|rockchip|s905|s912|s922|rk3318|rk3328|rk3399|rk3528|rk3566|rk3568|rk3588|phicomm[_-]?n1|n1[_-]?box|armvirt|armsr_rootfs)', re.I)
           for root, dirs, files in os.walk('build', topdown=False):
             for fn in files:
               p = os.path.join(root, fn)
