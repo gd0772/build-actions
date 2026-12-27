@@ -23,10 +23,11 @@ on:
       CONFIG_FILE:
         description: '请选择配置文件'
         required: true
-        default: 'x86_64'
+        default:  'h3c_magic-nx30-pro'
         type: choice
         options:
           - 'armsr_rootfs_tar_gz'
+          - 'h3c_magic-nx30-pro'
           - 'asus_rt-ac42u'
           - 'd-team_newifi-d2'
           - 'p2w_r619ac-128m'
@@ -96,7 +97,7 @@ env:
 jobs:
   build:
     name: 启动"${{ matrix.target }}-${{ github.event.inputs.REPO_BRANCH }}"触发编译
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     if: ${{ github.event.repository.owner.id }} == ${{ github.event.sender.id }}
     
     env:
