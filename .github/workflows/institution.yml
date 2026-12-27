@@ -36,14 +36,14 @@ jobs:
   build:
     name: 在[build]文件夹里面创建文件夹
     runs-on: ubuntu-22.04
-    if: ${{ github.event.repository.owner.id }} == ${{ github.event.sender.id }}
+    if: ${{ github.event.repository.owner.id == github.event.sender.id }}
     
     steps:
     - name: 准备结束
       uses: actions/checkout@v4
       
     - name: 密匙检测
-      uses: 281677160/common@yaoshi
+      uses: ./.github/actions/common-yaoshi
       
     - name: 部署环境
       env:
