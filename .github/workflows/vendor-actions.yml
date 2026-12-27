@@ -20,7 +20,7 @@ jobs:
         env:
           DRY: ${{ inputs.dry_run }}
         run: |
-          set -euo pipefail
+          set -eu
           echo "=== uses before ==="
           grep -RhoE 'uses:[[:space:]]*[^[:space:]#]+' .github/workflows/ | sort | uniq -c || true
           mkdir -p .github/actions
