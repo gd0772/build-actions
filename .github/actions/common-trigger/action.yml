@@ -39,7 +39,6 @@ runs:
 
         # 提交并推送
         BANBEN_SHUOMING="编译-${FOLDER_NAME}-${LUCI_EDITION}-${TARGET_PROFILE}固件"
-        chmod -R +x "$UPLOAD"
         cd "$UPLOAD"
         find "$UPLOAD" -type f -size +100M -exec rm -f {} \; || true
         git status
@@ -79,6 +78,16 @@ runs:
         else
            echo -e "\033[32m 触发编译${FOLDER_NAME}-${LUCI_EDITION}-${TARGET_PROFILE}成功 \033[0m"
         fi
+        # push 未触发 compile 时显式 dispatch，避免重复触发
+        HEAD_SHA="$(git rev-parse HEAD)"
+        sleep 20
+        RUNS="$(curl -fsSL -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/runs?head_sha=${HEAD_SHA}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("total_count",0))' || echo 0)"
+        if [ "${RUNS}" = "0" ]; then
+          echo "push 未触发 compile，显式 dispatch"
+          curl -fsSL -X POST -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/dispatches" -d "{\"ref\":\"${GIT_REFNAME}\"}"
+        else
+          echo "compile 已由 push 触发: ${RUNS}"
+        fi
 
     - name: 信息通知的时间
       if: steps.gitpush.outcome == 'success'
@@ -101,13 +110,3 @@ branding:
   icon: "terminal"
   color: "gray-dark"
 
-  # push 未触发 compile 时显式 dispatch，避免重复触发
-  HEAD_SHA="$(git rev-parse HEAD)"
-  sleep 20
-  RUNS="$(curl -fsSL -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/runs?head_sha=${HEAD_SHA}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("total_count",0))' || echo 0)"
-  if [ "${RUNS}" = "0" ]; then
-    echo "push 未触发 compile，显式 dispatch"
-    curl -fsSL -X POST -H "Authorization: Bearer ${REPO_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GIT_REPOSITORY}/actions/workflows/compile.yml/dispatches" -d "{\"ref\":\"${GIT_REFNAME}\"}"
-  else
-    echo "compile 已由 push 触发: ${RUNS}"
-  fi
