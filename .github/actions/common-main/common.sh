@@ -1163,6 +1163,11 @@ fi
 
 cd ${HOME_PATH}
 make defconfig > /dev/null 2>&1
+if [[ "${CACHEWRTBUILD_SWITCH}" == "true" ]]; then
+  sed -i '/^CONFIG_DEVEL=/d; /^# CONFIG_DEVEL is not set/d; /^CONFIG_CCACHE=/d; /^# CONFIG_CCACHE is not set/d' ${HOME_PATH}/.config
+  echo -e "\nCONFIG_DEVEL=y\nCONFIG_CCACHE=y" >> ${HOME_PATH}/.config
+  make defconfig > /dev/null 2>&1
+fi
 ./scripts/diffconfig.sh > ${CONFIG_TXT}
 
 d="CONFIG_CGROUPFS_MOUNT_KERNEL_CGROUPS=y,CONFIG_DOCKER_CGROUP_OPTIONS=y,CONFIG_DOCKER_NET_MACVLAN=y,CONFIG_DOCKER_STO_EXT4=y, \

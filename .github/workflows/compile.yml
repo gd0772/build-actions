@@ -87,7 +87,7 @@ jobs:
       uses: ./.github/actions/cachewrtbuild
       with:
         ccache: 'true'
-        mixkey: "${{ env.TARGET_PROFILE }}"
+        mixkey: "${{ env.SOURCE_CODE }}-${{ env.TARGET_PROFILE }}"
         prefix: ${{ github.workspace }}/openwrt
         
     - name: 下载软件包
