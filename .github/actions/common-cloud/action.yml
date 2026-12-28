@@ -24,7 +24,7 @@ runs:
         token: ${{ env.REPO_TOKEN }}
         allowUpdates: true
         body: ${{ env.TONGZHI_DATE }}
-        artifacts: "${{ env.BIN_PATH }}/*"
+        artifacts: "${{ env.FIRMWARE_PATH }}/*sysupgrade*"
 
     - name: 检查云端固件信息
       if: ${{ steps.yunduan.outcome == 'success' && env.UPDATE_FIRMWARE_ONLINE == 'true' }}
