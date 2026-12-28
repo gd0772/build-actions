@@ -55,7 +55,7 @@ jobs:
       uses: ./.github/actions/common-mishi
         
     - name: 部署编译环境
-        timeout-minutes: 15
+      timeout-minutes: 15
       env:
         DEBIAN_FRONTEND: noninteractive
       run: |
