@@ -47,11 +47,11 @@ export class FileArtifactGlobber implements ArtifactGlobber {
     }
 
     private static reportGlobWarning(pattern: string) {
-        core.warning(`Artifact pattern :${pattern} did not match any files`)
+        core.warning(`Artifact pattern: ${pattern} did not match any files`)
     }
 
     private static throwGlobError(pattern: string) {
-        throw Error(`Artifact pattern :${pattern} did not match any files`)
+        throw Error(`Artifact pattern: ${pattern} did not match any files`)
     }
 
     private static expandPath(path: string): string {
