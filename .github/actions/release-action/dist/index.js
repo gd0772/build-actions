@@ -45823,10 +45823,10 @@ class FileArtifactGlobber {
         return validator.validate();
     }
     static reportGlobWarning(pattern) {
-        warning(`Artifact pattern :${pattern} did not match any files`);
+        warning(`Artifact pattern: ${pattern} did not match any files`);
     }
     static throwGlobError(pattern) {
-        throw Error(`Artifact pattern :${pattern} did not match any files`);
+        throw Error(`Artifact pattern: ${pattern} did not match any files`);
     }
     static expandPath(path) {
         return expandTilde(path);
