@@ -59,16 +59,6 @@ runs:
         fi
         echo
 
-    - name: 机型为armsr_rootfs_tar_gz的时,改变是远程更新为打包设置
-      shell: bash
-      run: |
-        cd $HOME_PATH
-        if [[ "${TARGET_BOARD}" =~ (armvirt|armsr) ]]; then
-           echo "PACKAGING_FIRMWARE=${UPDATE_FIRMWARE_ONLINE}" >> ${GITHUB_ENV}
-           echo "UPDATE_FIRMWARE_ONLINE=false" >> ${GITHUB_ENV}
-           echo "ONLINE_FIRMWARE=true" >> ${GITHUB_ENV}
-        fi
-
     - name: 远程更新,如果UPDATE_FIRMWARE_ONLINE == 'true'则运行
       if: env.UPDATE_FIRMWARE_ONLINE == 'true'
       shell: bash

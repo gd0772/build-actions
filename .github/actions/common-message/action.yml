@@ -54,19 +54,6 @@ runs:
         TIME b "Luci版本: ${LUCI_EDITION}"
         if [[ "${TARGET_BOARD}" =~ (armvirt|armsr) ]]; then
            TIME b "编译机型: armsr_rootfs_tar_gz"
-           if [[ "${PACKAGING_FIRMWARE}" == "true" ]]; then
-              TIME g "打包机型: ${amlogic_model}"
-              TIME g "打包内核: ${amlogic_kernel}"
-              TIME g "分区数据: ${openwrt_size}"
-              if [[ "${auto_kernel}" == "true" ]]; then
-                 TIME g "自动检测最新内核: 是"
-               else
-                 TIME g "自动检测最新内核: 不是"
-               fi
-           else
-             TIME b "内核版本: ${LINUX_KERNEL}"
-             TIME r "自动打包: 没开启自动打包设置"
-          fi
         else
            TIME b "内核版本: ${LINUX_KERNEL}"
            TIME b "编译机型: ${TARGET_PROFILE}"
@@ -79,11 +66,7 @@ runs:
            TIME b "启动编号: #${RUN_NUMBER}（${WAREHOUSE_MAN}仓库第${RUN_NUMBER}次启动[${{github.workflow}}]工作流程）"
         fi
         TIME b "编译时间: $(date +%Y年%m月%d号%H时%M分)"
-        if [[ "${SOURCE_CODE}" == "AMLOGIC" && "${PACKAGING_FIRMWARE}" == "true" ]]; then
-           TIME g "友情提示：您当前使用【${FOLDER_NAME}】文件夹编译【${amlogic_model}】固件"
-        else
            TIME g "友情提示：您当前使用【${FOLDER_NAME}】文件夹编译【${TARGET_PROFILE}】固件"
-        fi
         echo
         echo
         if [[ ${INFORMATION_NOTICE} == "TG" || ${INFORMATION_NOTICE} == "PUSH" ]]; then
@@ -109,13 +92,6 @@ runs:
         if [[ ${COMPILATION_INFORMATION} == "true" ]]; then
            TIME y "编译信息显示: 开启"
         fi
-        if [[ "${TARGET_BOARD}" =~ (armvirt|armsr) ]]; then
-           if [[ ${PACKAGING_FIRMWARE} == "true" ]]; then
-              TIME y "armsr_rootfs_tar_gz固件自动打包成 .img 固件: 开启"
-           else
-              TIME r "armsr_rootfs_tar_gz固件自动打包成 .img 固件: 关闭"
-           fi
-        else
            if [[ ${UPDATE_FIRMWARE_ONLINE} == "true" ]]; then
               TIME y "把定时自动更新插件编译进固件: 开启"
            else
