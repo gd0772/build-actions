@@ -6,26 +6,26 @@ runs:
     - name: 下载源码后进行源码微调和增加插件源
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         bash $COMMON_SH Diy_menu
 
     - name: 运行自定义文件
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         bash $COMMON_SH Diy_menu2
 
     - name: 自定义后检测主题是否可设置系统默认主题
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         bash $COMMON_SH Diy_menu3
 
     - name: SSH远程连接文字提示
       if: env.SSH_ACTION == 'true'
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         echo -e "\n\033[33m正在执行：远程make menuconfig\033[0m"
 
     - name: SSH远程连接（make menuconfig）
@@ -35,7 +35,7 @@ runs:
     - name: 生成配置文件和提取机型
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         bash $COMMON_SH Diy_menu4
 
     - name: 清理所有缓存
@@ -63,13 +63,13 @@ runs:
       if: env.UPDATE_FIRMWARE_ONLINE == 'true'
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         source ${UPGRADE_SH} && Diy_Part2
   
     - name: 判断插件有否冲突减少编译错误
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         bash $COMMON_SH Diy_menu5
         echo "CONFIG_DATE=$(date +%Y-%m%d-%H%M)" >> ${GITHUB_ENV}
         echo "SendMessage=true" >> ${GITHUB_ENV}
@@ -78,7 +78,7 @@ runs:
       if: env.SHANG_CHUAN == 'true'
       shell: bash
       run: |
-        cd $HOME_PATH
+        git config --global protocol.version 2; git config --global http.lowSpeedLimit 1000; git config --global http.lowSpeedTime 60; export GIT_TERMINAL_PROMPT=0; cd $HOME_PATH
         echo -e "\n\033[33m上传.config配置文件至Github Artifacts\033[0m"
 
     - name: 上传配置文件在 Github Artifacts
