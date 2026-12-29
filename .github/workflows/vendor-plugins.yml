@@ -1,0 +1,38 @@
+name: 插件本地化更新
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 浅克隆插件到本地目录
+        run: |
+          echo "正在本地化插件(OpenClash/Argon),浅克隆中..."
+          rm -rf /tmp/openclash /tmp/argon local-plugins
+          git clone --depth 1 -b master https://github.com/vernesong/OpenClash.git /tmp/openclash
+          git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git /tmp/argon
+          mkdir -p local-plugins/luci-app-openclash local-plugins/luci-theme-argon
+          cp -a /tmp/openclash/luci-app-openclash/. local-plugins/luci-app-openclash/
+          cp -a /tmp/argon/. local-plugins/luci-theme-argon/
+          rm -rf local-plugins/luci-theme-argon/.git local-plugins/luci-app-openclash/.git
+          find local-plugins -name '*.ipk' -delete
+          du -sh local-plugins/*
+          cat > local-plugins/README.md <<'EOF'
+          # 本地插件说明
+          编译时优先使用本目录本地副本,不再 clone 下载插件/主题,省下载时间且不受上游网络影响。
+          - luci-app-openclash: vernesong/OpenClash master 分支 luci-app-openclash 目录
+          - luci-theme-argon: jerrykuku/luci-theme-argon
+          更新方式: 在 Actions 里手动运行「插件本地化更新」工作流,会重新浅克隆最新版并提交到本目录。
+          EOF
+      - name: 提交本地插件
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add local-plugins
+          git diff --cached --quiet && echo "插件无更新" || git commit -m "chore: 本地化插件 OpenClash/Argon 到 local-plugins"
+          git push
