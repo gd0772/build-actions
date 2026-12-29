@@ -103,7 +103,7 @@ else
   )
 fi
 
-tmate -S "${TMATE_SOCK}" wait tmate-ready
+if ! timeout "${TMATE_READY_TIMEOUT_SEC:-120}" tmate -S "${TMATE_SOCK}" wait tmate-ready; then echo "::warning::tmate ${TMATE_READY_TIMEOUT_SEC:-120}s 内未就绪(可能连不上 tmate 服务端),跳过 SSH 远程,继续编译"; tail -n 50 "${TMATE_DIR}"/tmate-server-*.log 2>/dev/null || true; cleanup; exit 0; fi
 TMATE_PID="$(tmate -S "${TMATE_SOCK}" display -p '#{pid}')"
 TMATE_SERVER_LOG="${TMATE_DIR}/tmate-server-${TMATE_PID}.log"
 if [ ! -f "${TMATE_SERVER_LOG}" ]; then
@@ -115,9 +115,9 @@ fi
 
 
 SSH_LINE="$(tmate -S "${TMATE_SOCK}" display -p '#{tmate_ssh}' |cut -d ' ' -f2)"
-WEB_LINE="$(tmate -S "${TMATE_SOCK}" display -p '#{tmate_web}')"
+WEB_LINE="$(tmate -S "${TMATE_SOCK}" display -p '#{tmate_web}')"; if [ -z "${SSH_LINE}" ] && [ -z "${WEB_LINE}" ]; then echo "::warning::tmate 未返回 ssh/web 连接信息,跳过 SSH 远程,继续编译"; tail -n 50 "${TMATE_SERVER_LOG}" 2>/dev/null || true; cleanup; exit 0; fi
 
-  MSG="SSH: ${SSH_LINE}\nWEB: ${WEB_LINE}"
+  echo "::notice title=SSH远程配置::ssh 连接命令: ssh ${SSH_LINE}"; echo "::notice title=SSH远程配置::tmate 网页链接: ${WEB_LINE}"; echo "========== SSH 远程已就绪 =========="; echo "ssh 连接命令: ssh ${SSH_LINE}"; echo "tmate 网页链接: ${WEB_LINE}"; echo "连上后执行 make menuconfig 配置固件,保存退出并断开 SSH 后将继续编译"; MSG="SSH: ${SSH_LINE}\nWEB: ${WEB_LINE}"
   echo -e "\e[32m  \e[0m"
   echo -e " SSH：\e[32m ${SSH_LINE} \e[0m"
   echo -e " Web：\e[33m ${WEB_LINE} \e[0m"
