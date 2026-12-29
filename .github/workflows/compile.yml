@@ -91,13 +91,12 @@ jobs:
         prefix: ${{ github.workspace }}/openwrt
         
     - name: 使用本地插件(免下载)
-        
-        run: |
-        echo "正在使用本地插件副本(OpenClash/Argon),免 clone 下载..."
-        mkdir -p openwrt/package
-        cp -a local-plugins/luci-app-openclash openwrt/package/ 2>/dev/null || true
-        cp -a local-plugins/luci-theme-argon openwrt/package/ 2>/dev/null || true
-        ls openwrt/package | grep -E 'openclash|argon' || true
+          run: |
+          echo "正在使用本地插件副本(OpenClash/Argon),免 clone 下载..."
+          mkdir -p openwrt/package
+          cp -a local-plugins/luci-app-openclash openwrt/package/ 2>/dev/null || true
+          cp -a local-plugins/luci-theme-argon openwrt/package/ 2>/dev/null || true
+          ls openwrt/package | grep -E 'openclash|argon' || true
     - name: 缓存下载的软件包(dl)
       uses: actions/cache@v4
       with:
