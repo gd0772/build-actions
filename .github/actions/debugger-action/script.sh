@@ -1,191 +1,31 @@
 #!/bin/bash
-
-set -eo pipefail
-
-uriencode() {
-  s="${1//'%'/%25}"
-  s="${s//' '/%20}"
-  s="${s//'"'/%22}"
-  s="${s//'#'/%23}"
-  s="${s//'$'/%24}"
-  s="${s//'&'/%26}"
-  s="${s//'+'/%2B}"
-  s="${s//','/%2C}"
-  s="${s//'/'/%2F}"
-  s="${s//':'/%3A}"
-  s="${s//';'/%3B}"
-  s="${s//'='/%3D}"
-  s="${s//'?'/%3F}"
-  s="${s//'@'/%40}"
-  s="${s//'['/%5B}"
-  s="${s//']'/%5D}"
-  printf %s "$s"
-}
-
-# For mount docker volume, do not directly use '/tmp' as the dir
-TMATE_TERM="${TMATE_TERM:-screen-256color}"
-TIMESTAMP="$(date +%s%3N)"
-TMATE_DIR="/tmp/tmate-${TIMESTAMP}"
-TMATE_SOCK="${TMATE_DIR}/session.sock"
-TMATE_SESSION_NAME="tmate-${TIMESTAMP}"
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-# Shorten this URL to avoid mask by Github Actions Runner
-README_URL="https://github.com/tete1030/safe-debugger-action/blob/master/README.md"
-README_URL_SHORT="$(curl -si https://git.io -F "url=${README_URL}" | tr -d '\r' | sed -En 's/^Location: (.*)/\1/p')"
-
-cleanup() {
-  if [ -n "${container_id}" ] && [ "x${docker_type}" = "ximage" ]; then
-    echo "Current docker container will be saved to your image: ${TMATE_DOCKER_IMAGE_EXP}"
-    docker stop -t1 "${container_id}" > /dev/null
-    docker commit --message "Commit from safe-debugger-action" "${container_id}" "${TMATE_DOCKER_IMAGE_EXP}"
-    docker rm -f "${container_id}" > /dev/null
-  fi
-  tmate -S "${TMATE_SOCK}" kill-server || true
-  sed -i '/alias attach_docker/d' ~/.bashrc || true
-  rm -rf "${TMATE_DIR}"
-}
-
-if [[ -n "$SKIP_DEBUGGER" ]]; then
-  echo "Skipping debugger because SKIP_DEBUGGER enviroment variable is set"
-  exit
-fi
-
-# Install tmate on macOS or Ubuntu
-echo Setting up tmate and openssl...
-if [ -x "$(command -v brew)" ]; then
-  brew install tmate > /tmp/brew.log
-fi
-if [ -x "$(command -v apt-get)" ]; then
-  "${SCRIPT_DIR}/tmate.sh"
-fi
-
-# Generate ssh key if needed
-[ -e ~/.ssh/id_rsa ] || ssh-keygen -t rsa -f ~/.ssh/id_rsa -q -N ""
-
-# Run deamonized tmate
-echo Running tmate...
-
-now_date="$(date)"
-timeout=$(( ${TIMEOUT_MIN:=30}*60 ))
-kill_date="$(date -d "${now_date} + ${timeout} seconds")"
-
-TMATE_SESSION_PATH="$(pwd)"
-mkdir "${TMATE_DIR}"
-
-container_id=''
-if [ -n "${TMATE_DOCKER_IMAGE}" ] || [ -n "${TMATE_DOCKER_CONTAINER}" ]; then
-  if [ -n "${TMATE_DOCKER_CONTAINER}" ]; then
-    docker_type="container"
-    container_id="${TMATE_DOCKER_CONTAINER}"
-  else
-    docker_type="image"
-    if [ -z "${TMATE_DOCKER_IMAGE_EXP}" ]; then
-      TMATE_DOCKER_IMAGE_EXP="${TMATE_DOCKER_IMAGE}"
-    fi
-    echo "Creating docker container for running tmate"
-    container_id=$(docker create -t "${TMATE_DOCKER_IMAGE}")
-    docker start "${container_id}"
-  fi
-  DK_SHELL="docker exec -e TERM='${TMATE_TERM}' -it '${container_id}' /bin/bash -il"
-  DOCKER_MESSAGE_CMD='printf "This window is running in Docker '"${docker_type}"'.\nTo attach to Github Actions runner, exit current shell\nor create a new tmate window by \"Ctrl-b, c\"\n(This shortcut is only available when connecting through ssh)\n\n"'
-  FIRSTWIN_MESSAGE_CMD='printf "This window is now running in GitHub Actions runner.\nTo attach to your Docker '"${docker_type}"' again, use \"attach_docker\" command\n\n"'
-  SECWIN_MESSAGE_CMD='printf "The first window of tmate has already been attached to your Docker '"${docker_type}"'.\nThis window is running in GitHub Actions runner.\nTo attach to your Docker '"${docker_type}"' again, use \"attach_docker\" command\n\n"'
-  echo "unalias attach_docker 2>/dev/null || true ; alias attach_docker='${DK_SHELL}'" >> ~/.bashrc
-  (
-    cd "${TMATE_DIR}"
-    TERM="${TMATE_TERM}" tmate -v -S "${TMATE_SOCK}" new-session -s "${TMATE_SESSION_NAME}" -c "${TMATE_SESSION_PATH}" -d "/bin/bash --noprofile --norc -c '${DOCKER_MESSAGE_CMD} ; ${DK_SHELL} ; ${FIRSTWIN_MESSAGE_CMD} ; /bin/bash -li'" \; set-option default-command "/bin/bash --noprofile --norc -c '${SECWIN_MESSAGE_CMD} ; /bin/bash -li'" \; set-option default-terminal "${TMATE_TERM}"
-  )
-else
-  echo "unalias attach_docker 2>/dev/null || true" >> ~/.bashrc
-  (
-    cd "${TMATE_DIR}"
-    TERM="${TMATE_TERM}" tmate -v -S "${TMATE_SOCK}" new-session -s "${TMATE_SESSION_NAME}" -c "${TMATE_SESSION_PATH}" -d \; set-option default-terminal "${TMATE_TERM}"
-  )
-fi
-
-if ! timeout "${TMATE_READY_TIMEOUT_SEC:-120}" tmate -S "${TMATE_SOCK}" wait tmate-ready; then echo "::warning::tmate ${TMATE_READY_TIMEOUT_SEC:-120}s 内未就绪(可能连不上 tmate 服务端),跳过 SSH 远程,继续编译"; tail -n 50 "${TMATE_DIR}"/tmate-server-*.log 2>/dev/null || true; cleanup; exit 0; fi
-TMATE_PID="$(tmate -S "${TMATE_SOCK}" display -p '#{pid}')"
-TMATE_SERVER_LOG="${TMATE_DIR}/tmate-server-${TMATE_PID}.log"
-if [ ! -f "${TMATE_SERVER_LOG}" ]; then
-  echo "::error::No server log found" >&2
-  echo "Files in TMATE_DIR:" >&2
-  ls -l "${TMATE_DIR}"
-  exit 1
-fi
-
-
-SSH_LINE="$(tmate -S "${TMATE_SOCK}" display -p '#{tmate_ssh}' |cut -d ' ' -f2)"
-WEB_LINE="$(tmate -S "${TMATE_SOCK}" display -p '#{tmate_web}')"; if [ -z "${SSH_LINE}" ] && [ -z "${WEB_LINE}" ]; then echo "::warning::tmate 未返回 ssh/web 连接信息,跳过 SSH 远程,继续编译"; tail -n 50 "${TMATE_SERVER_LOG}" 2>/dev/null || true; cleanup; exit 0; fi
-
-  echo "::notice title=SSH远程配置::ssh 连接命令: ssh ${SSH_LINE}"; echo "::notice title=SSH远程配置::tmate 网页链接: ${WEB_LINE}"; echo "========== SSH 远程已就绪 =========="; echo "ssh 连接命令: ssh ${SSH_LINE}"; echo "tmate 网页链接: ${WEB_LINE}"; echo "连上后执行 make menuconfig 配置固件,保存退出并断开 SSH 后将继续编译"; MSG="SSH: ${SSH_LINE}\nWEB: ${WEB_LINE}"
-  echo -e "\e[32m  \e[0m"
-  echo -e " SSH：\e[32m ${SSH_LINE} \e[0m"
-  echo -e " Web：\e[33m ${WEB_LINE} \e[0m"
-  echo -e "\e[32m  \e[0m"
-  
-TIMEOUT_MESSAGE="如果您未连接SSH，则在${timeout}秒内自动跳过，要立即跳过此步骤，只需连接SSH并退出即可"
-echo -e "$TIMEOUT_MESSAGE"
-
-if [[ -n "$TELEGRAM_BOT_TOKEN" ]] && [[ -n "$TELEGRAM_CHAT_ID" ]] && [[ "$INFORMATION_NOTICE" == "TG" ]]; then
-  echo -n "Sending information to Telegram Bot......"
-  curl -k --data chat_id="${TELEGRAM_CHAT_ID}" --data "text=  Web: ${WEB_LINE}
-  
-  SSH: ${SSH_LINE}" "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
-elif [[ -n "$PUSH_PLUS_TOKEN" ]] && [[ "$INFORMATION_NOTICE" == "PUSH" ]]; then
-  echo -n "Sending information to pushplus......"
-  curl -k --data token=${PUSH_PLUS_TOKEN} --data title="SSH连接代码" --data "content=Web: ${WEB_LINE}
-  
-  SSH: ${SSH_LINE}" "http://www.pushplus.plus/send"
-fi
-
-echo ""
-echo ______________________________________________________________________________________________
-echo ""
-
-# Wait for connection to close or timeout
-display_int=${DISP_INTERVAL_SEC:=30}
-timecounter=0
-
-user_connected=0
-while [ -S "${TMATE_SOCK}" ]; do
-  connected=0
-  grep -qE '^[[:digit:]\.]+ A mate has joined' "${TMATE_SERVER_LOG}" && connected=1
-  if [ ${connected} -eq 1 ] && [ ${user_connected} -eq 0 ]; then
-    echo "你刚刚连接超时,现在已禁用"
-    user_connected=1
-  fi
-  if [ ${user_connected} -ne 1 ]; then
-    if (( timecounter > timeout )); then
-      echo "等待连接超时,现在跳过SSH此步骤"
-      cleanup
-
-      if [ "x$TIMEOUT_FAIL" = "x1" ] || [ "x$TIMEOUT_FAIL" = "xtrue" ]; then
-        exit 1
-      else
-        exit 0
-      fi
-    fi
-  fi
-
-  if (( timecounter % display_int == 0 )); then
-      echo "您可以使用SSH终端连接，或者使用网页直接连接"
-      echo "终端连接IP为SSH:后面的代码，网页连接直接点击Web后面的链接，然后以[ctrl+c]开始和[ctrl+d]结束"
-      echo "命令：cd openwrt && make menuconfig"
-      echo -e "\e[32m  \e[0m"
-      echo -e " SSH: \e[32m ${SSH_LINE} \e[0m"
-      echo -e " Web: \e[33m ${WEB_LINE} \e[0m"
-      echo -e "\e[32m  \e[0m"
-      
-     [ "x${user_connected}" != "x1" ] && (
-       echo -e "\n如果您还不连接SSH，\e[31m将在\e[0m $(( timeout-timecounter )) 秒内自动跳过"
-       echo "要立即跳过此步骤，只需连接SSH并正确退出即可"
-     )
-    echo ______________________________________________________________________________________________
-  fi
-
-  sleep 1
-  timecounter=$((timecounter+1))
-done
-
-echo "The connection is terminated."
-cleanup
+# SSH remote via upterm (tmate.io DNS is dead, replaced 2026-12-29)
+set -uo pipefail
+TIMEOUT_MIN="${INPUT_TIMEOUT_MINUTES:-30}"
+READY_TIMEOUT_SEC="${UPTERM_READY_TIMEOUT_SEC:-120}"
+UPTERM_VERSION="${UPTERM_VERSION:-0.14.3}"
+WORKDIR="$(mktemp -d /tmp/upterm-XXXXXX)"
+LOG="${WORKDIR}/upterm.log"
+SESSION="upterm-ssh"
+cleanup() { tmux kill-session -t "${SESSION}" 2>/dev/null || true; }
+trap cleanup EXIT
+echo "Installing upterm ${UPTERM_VERSION}..."
+if ! curl -fsSL --connect-timeout 15 --max-time 90 --retry 2 -o "${WORKDIR}/upterm.tar.gz" "https://github.com/owenthereal/upterm/releases/download/v${UPTERM_VERSION}/upterm_linux_amd64.tar.gz"; then echo "::warning::upterm 下载失败,跳过 SSH 远程,继续编译"; exit 0; fi
+tar -xzf "${WORKDIR}/upterm.tar.gz" -C "${WORKDIR}" || { echo "::warning::upterm 解压失败,跳过 SSH 远程,继续编译"; exit 0; }
+UPTERM="${WORKDIR}/upterm"
+chmod +x "${UPTERM}"
+"${UPTERM}" --version || true
+command -v tmux >/dev/null 2>&1 || sudo apt-get install -y tmux >/dev/null 2>&1 || true
+tmux kill-session -t "${SESSION}" 2>/dev/null || true
+tmux new-session -d -s "${SESSION}" -c "${PWD}"
+tmux send-keys -t "${SESSION}" "echo SSH-connected-run-make-menuconfig-then-exit-to-continue-build" Enter
+echo "Running upterm..."
+: > "${LOG}"
+( for i in $(seq 1 "${READY_TIMEOUT_SEC}"); do SSH_LINE="$(grep -Eo 'ssh [A-Za-z0-9._-]+@[A-Za-z0-9.-]+' "${LOG}" | head -n 1 || true)"; if [ -n "${SSH_LINE}" ]; then echo "::notice title=SSH远程配置::ssh 连接命令: ${SSH_LINE}"; echo "========== SSH 远程已就绪 (upterm) =========="; echo "ssh 连接命令: ${SSH_LINE}"; echo "连上后执行 make menuconfig 配置固件,保存退出并输入 exit 断开 SSH 后将继续编译"; echo "等待连接超时: ${TIMEOUT_MIN} 分钟"; exit 0; fi; sleep 1; done; echo "::warning::upterm ${READY_TIMEOUT_SEC}s 内未输出连接信息,跳过 SSH 远程,继续编译"; tail -n 50 "${LOG}" || true; tmux kill-session -t "${SESSION}" 2>/dev/null || true ) &
+WATCHER_PID=$!
+timeout "${TIMEOUT_MIN}m" "${UPTERM}" host --accept --force-command "tmux attach -t ${SESSION}" -- tmux attach -t "${SESSION}" 2>&1 | tee -a "${LOG}"
+STATUS=${PIPESTATUS[0]}
+kill "${WATCHER_PID}" 2>/dev/null || true
+if [ "${STATUS}" -eq 124 ]; then echo "::warning::SSH 远程等待超过 ${TIMEOUT_MIN} 分钟,结束 SSH,继续编译"; fi
+echo "SSH 远程结束,继续编译"
+exit 0
