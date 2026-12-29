@@ -2,7 +2,7 @@ name: 插件本地化更新
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 3 * * 1'
+    - cron: '0 7 * * *'  # 每天香港时间 15:00(07:00 UTC)检测插件更新
 permissions:
   contents: write
 jobs:
