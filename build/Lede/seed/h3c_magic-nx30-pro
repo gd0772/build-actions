@@ -6,7 +6,8 @@ CONFIG_CCACHE=y
 # CONFIG_PACKAGE_3proxy is not set
 CONFIG_PACKAGE_auto-scripts=y
 CONFIG_PACKAGE_bash=y
-# CONFIG_PACKAGE_coreutils is not set
+CONFIG_PACKAGE_coreutils=y
+CONFIG_PACKAGE_coreutils-timeout=y
 # CONFIG_PACKAGE_dns2tcp is not set
 # CONFIG_PACKAGE_etherwake is not set
 # CONFIG_PACKAGE_idn2 is not set
