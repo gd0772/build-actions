@@ -19,9 +19,9 @@ command -v tmux >/dev/null 2>&1 || sudo apt-get install -y tmux >/dev/null 2>&1 
 tmux kill-session -t "${SESSION}" 2>/dev/null || true
 tmux new-session -d -s "${SESSION}" -c "${PWD}"
 tmux send-keys -t "${SESSION}" "echo SSH-connected-run-make-menuconfig-then-exit-to-continue-build" Enter
-echo "Running upterm..."
+mkdir -p ~/.upterm ~/.ssh; ssh-keyscan -T 10 uptermd.upterm.dev >> ~/.upterm/known_hosts 2>/dev/null || true; cp ~/.upterm/known_hosts ~/.ssh/known_hosts 2>/dev/null || true; echo "Running upterm..."
 : > "${LOG}"
-( for i in $(seq 1 "${READY_TIMEOUT_SEC}"); do SSH_LINE="$(grep -Eo 'ssh [A-Za-z0-9._-]+@[A-Za-z0-9.-]+' "${LOG}" | head -n 1 || true)"; if [ -n "${SSH_LINE}" ]; then echo "::notice title=SSH远程配置::ssh 连接命令: ${SSH_LINE}"; echo "========== SSH 远程已就绪 (upterm) =========="; echo "ssh 连接命令: ${SSH_LINE}"; echo "连上后执行 make menuconfig 配置固件,保存退出并输入 exit 断开 SSH 后将继续编译"; echo "等待连接超时: ${TIMEOUT_MIN} 分钟"; exit 0; fi; sleep 1; done; echo "::warning::upterm ${READY_TIMEOUT_SEC}s 内未输出连接信息,跳过 SSH 远程,继续编译"; tail -n 50 "${LOG}" || true; tmux kill-session -t "${SESSION}" 2>/dev/null || true ) &
+( for i in $(seq 1 "${READY_TIMEOUT_SEC}"); do SSH_LINE="$(grep -Eo 'ssh [A-Za-z0-9._-]+@[A-Za-z0-9.-]+' "${LOG}" | head -n 1 || true)"; if [ -n "${SSH_LINE}" ]; then echo "::notice title=SSH远程配置::ssh 连接命令: ${SSH_LINE}"; echo "========== SSH远程连接信息 =========="; echo "复制下面命令到终端连接:"; echo "连接方法: Windows 打开 PowerShell/终端,粘贴下面 ssh 命令回车;首次连接输入 yes 确认指纹"; echo "ssh 连接命令: ${SSH_LINE}"; echo "连上后 cd 到源码目录执行 make menuconfig 配置固件,保存退出后输入 exit 断开,编译自动继续"; echo "等待连接超时: ${TIMEOUT_MIN} 分钟"; exit 0; fi; sleep 1; done; echo "::warning::upterm ${READY_TIMEOUT_SEC}s 内未输出连接信息,跳过 SSH 远程,继续编译"; tail -n 50 "${LOG}" || true; tmux kill-session -t "${SESSION}" 2>/dev/null || true; pkill -f 'upterm host' || true ) &
 WATCHER_PID=$!
 timeout "${TIMEOUT_MIN}m" "${UPTERM}" host --accept --force-command "tmux attach -t ${SESSION}" -- tmux attach -t "${SESSION}" 2>&1 | tee -a "${LOG}"
 STATUS=${PIPESTATUS[0]}
