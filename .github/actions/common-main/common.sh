@@ -160,7 +160,7 @@ variable ZZZ_PATH="$(find "$HOME_PATH/package" -name "*-default-settings" -not -
 cd ${HOME_PATH}
 ./scripts/feeds clean
 if [[ "${BENDI_VERSION}" == "2" ]]; then
-  ./scripts/feeds update -a &>/dev/null
+  TIME y "正在更新feeds(克隆各插件源,输出已隐藏)..."; ./scripts/feeds update -a &>/dev/null
 else
   ./scripts/feeds update -a
 fi
@@ -336,7 +336,7 @@ if [[ ! "${Default_theme}" == "0" ]] && [[ -n "${Default_theme}" ]]; then
 fi
 
 # 更新和安装feeds
-./scripts/feeds install -a &>/dev/null
+# feeds install 只执行一次,避免重复等待
 ./scripts/feeds install -a
 
 # 使用自定义配置文件
