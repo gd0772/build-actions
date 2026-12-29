@@ -90,11 +90,17 @@ jobs:
         mixkey: "${{ env.SOURCE_CODE }}-${{ env.TARGET_PROFILE }}"
         prefix: ${{ github.workspace }}/openwrt
         
-    - name: 下载软件包
+    - name: 缓存下载的软件包(dl)
+        uses: actions/cache@v4
+        with:
+          path: openwrt/dl
+          key: dl-${{ runner.os }}-${{ hashFiles('build/Lede/settings.ini') }}
+          restore-keys: dl-${{ runner.os }}-
+      - name: 下载软件包
       id: package
       run: |
         cd openwrt
-        make download -j8
+        echo "正在并行下载软件包(make download)..."; make download -j$(nproc) || make download -j4; find dl -type f -size -1024c -delete 2>/dev/null || true; echo "清理不完整下载后补下载..."; make download -j$(nproc) || true; echo "软件包下载完成,dl 大小:"; du -sh dl 2>/dev/null || true
     
     - name: 开始编译固件
       id: compile
