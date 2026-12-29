@@ -1,6 +1,6 @@
 #!/bin/bash
 # SSH remote via upterm (tmate.io DNS is dead, replaced 2026-12-29)
-set -uo pipefail
+set -uo pipefail; export TERM=xterm-256color
 TIMEOUT_MIN="${INPUT_TIMEOUT_MINUTES:-30}"
 READY_TIMEOUT_SEC="${UPTERM_READY_TIMEOUT_SEC:-120}"
 UPTERM_VERSION="${UPTERM_VERSION:-0.14.3}"
@@ -21,7 +21,7 @@ tmux new-session -d -s "${SESSION}" -c "${PWD}"
 tmux send-keys -t "${SESSION}" "echo SSH-connected-run-make-menuconfig-then-exit-to-continue-build" Enter
 mkdir -p ~/.upterm ~/.ssh; [ -f ~/.upterm/id_ed25519 ] || ssh-keygen -t ed25519 -f ~/.upterm/id_ed25519 -N '' -q; ssh-keyscan -T 10 uptermd.upterm.dev >> ~/.upterm/known_hosts 2>/dev/null || true; cp ~/.upterm/known_hosts ~/.ssh/known_hosts 2>/dev/null || true; echo "Running upterm..."
 echo "正在启动 SSH 远程(upterm),请稍候输出连接信息..."; echo "说明: 首次连接会出现英文指纹提示(The authenticity of host...),输入 yes 确认指纹"; : > "${LOG}"
-( for i in $(seq 1 "${READY_TIMEOUT_SEC}"); do SSH_LINE="$(grep -Eo 'ssh [A-Za-z0-9._-]+@[A-Za-z0-9.-]+' "${LOG}" | head -n 1 || true)"; if [ -n "${SSH_LINE}" ]; then echo "::notice title=SSH远程配置::ssh 连接命令: ${SSH_LINE}"; echo "========== SSH远程连接信息 =========="; echo "复制下面命令到终端连接:"; echo "连接方法: Windows 打开 PowerShell/终端,粘贴下面 ssh 命令回车;首次连接输入 yes 确认指纹"; echo "ssh 连接命令: ${SSH_LINE}"; echo "连上后 cd 到源码目录执行 make menuconfig 配置固件,保存退出后输入 exit 断开,编译自动继续"; echo "等待连接超时: ${TIMEOUT_MIN} 分钟"; exit 0; fi; sleep 1; done; echo "::warning::upterm ${READY_TIMEOUT_SEC}s 内未输出连接信息,跳过 SSH 远程,继续编译"; tail -n 50 "${LOG}" || true; tmux kill-session -t "${SESSION}" 2>/dev/null || true; pkill -f 'upterm host' || true ) &
+( for i in $(seq 1 "${READY_TIMEOUT_SEC}"); do SSH_LINE="$(grep -Eo 'ssh [A-Za-z0-9._:-]+@[A-Za-z0-9.-]+' "${LOG}" | head -n 1 || true)"; if [ -n "${SSH_LINE}" ]; then echo "::notice title=SSH远程配置::ssh 连接命令: ${SSH_LINE}"; echo "========== SSH远程连接信息 =========="; echo "复制下面命令到终端连接:"; echo "连接方法: Windows 打开 PowerShell/终端,粘贴下面 ssh 命令回车;首次连接输入 yes 确认指纹"; echo "ssh 连接命令: ${SSH_LINE}"; echo "连上后 cd 到源码目录执行 make menuconfig 配置固件,保存退出后输入 exit 断开,编译自动继续"; echo "等待连接超时: ${TIMEOUT_MIN} 分钟"; exit 0; fi; sleep 1; done; echo "::warning::upterm ${READY_TIMEOUT_SEC}s 内未输出连接信息,跳过 SSH 远程,继续编译"; tail -n 50 "${LOG}" || true; tmux kill-session -t "${SESSION}" 2>/dev/null || true; pkill -f 'upterm host' || true ) &
 WATCHER_PID=$!
 timeout "${TIMEOUT_MIN}m" "${UPTERM}" host --accept --private-key ~/.upterm/id_ed25519 --known-hosts ~/.ssh/known_hosts --force-command "tmux attach -t ${SESSION}" -- tmux attach -t "${SESSION}" < <(sleep 3; echo yes; sleep 100000) 2>&1 | tee -a "${LOG}"
 STATUS=${PIPESTATUS[0]}
