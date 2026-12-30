@@ -9,7 +9,7 @@ jobs:
   vendor:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: 浅克隆插件到本地目录
         run: |
           echo "正在本地化插件(OpenClash/Argon),浅克隆中..."

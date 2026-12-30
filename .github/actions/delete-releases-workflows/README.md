@@ -9,7 +9,7 @@
 ```yaml
     steps:
     - name: 检出仓库
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: 清理releases和workflows
       uses: danshui-git/delete-releases-workflows@main

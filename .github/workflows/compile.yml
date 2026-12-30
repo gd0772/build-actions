@@ -98,7 +98,7 @@ jobs:
         cp -a local-plugins/luci-theme-argon openwrt/package/ 2>/dev/null || true
         ls openwrt/package | grep -E 'openclash|argon' || true
     - name: 缓存下载的软件包(dl)
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: openwrt/dl
         key: dl-${{ runner.os }}-${{ hashFiles('build/Lede/settings.ini') }}
