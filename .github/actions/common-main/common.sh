@@ -1222,7 +1222,7 @@ elif [ -d "apk" ]; then
 fi
 
 if [[ -n "$(ls -1 |grep -E 'immortalwrt')" ]]; then
-  rename "s/^immortalwrt/openwrt/" *
+  for f in immortalwrt*; do [ -e "$f" ] && mv -- "$f" "openwrt${f#immortalwrt}"; done
   sed -i 's/immortalwrt/openwrt/g' `egrep "immortalwrt" -rl ./`
 fi
 TIME g "整理前的全部文件"
@@ -1233,7 +1233,7 @@ done
 TIME g "整理后的文件"
 ls -1
 if ! echo "$TARGET_BOARD" | grep -Eq 'armvirt|armsr'; then
-  rename "s/^openwrt/${GUJIAN_DATE}-${SOURCE}-${LUCI_EDITION}-${LINUX_KERNEL}/" *
+  rm -f apk.tar.gz *initramfs-kernel.bin *.manifest; for f in openwrt*; do [ -e "$f" ] && mv -- "$f" "${GUJIAN_DATE}-${SOURCE}-${LUCI_EDITION}-${LINUX_KERNEL}${f#openwrt}"; done
   TIME g "更改名称后的固件，也是最终上传使用的"
   ls -1
 fi
