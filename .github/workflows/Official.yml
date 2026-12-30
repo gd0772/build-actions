@@ -72,7 +72,7 @@ on:
       UPDATE_FIRMWARE_ONLINE:
         description: '在线更新固件'
         required: false
-        default: 'true'
+        default: 'false'
         type: boolean
 
 
