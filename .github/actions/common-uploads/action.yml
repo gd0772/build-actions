@@ -37,7 +37,30 @@ runs:
         tag: a${{ env.DATE }}
         token: ${{ env.REPO_TOKEN }}
         allowUpdates: true
-        body: ${{ env.TONGZHI_DATE }}
+        # 发布说明模板（固化）：以后每次发布自动带以下说明；发布前只需更新“更新了什么 / 修复了什么”两节。
+        body: |
+          ## 固件信息
+          - 适用机型：H3C NX30 Pro
+          - 发布日期：${{ env.TONGZHI_DATE }}
+
+          ## 默认访问与登录
+          - 默认访问地址：http://192.168.123.1
+          - 主机名：iPhone
+          - 用户名：root
+          - 密码：无密码（首次登录后请立即设置密码）
+
+          ## 刷机说明
+          - `factory.bin`：经 U-Boot 刷入。
+          - `sysupgrade`：仅限同源码固件之间在网页中升级。
+          - 跨源码固件请勿在网页中直接刷入。
+
+          ## 更新了什么
+          - 补充发布 `factory.bin` 固件。
+          - 发布附件排除 `initramfs`、`apk.tar.gz`、`manifest`。
+          - 在线更新默认关闭。
+
+          ## 修复了什么
+          - 修复固件重命名（rename）问题。
         artifacts: "${{ env.FIRMWARE_PATH }}/*"
 
     - name: 发布信息
