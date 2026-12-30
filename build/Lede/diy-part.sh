@@ -86,3 +86,36 @@ EOF
 # 在线更新时，删除不想保留固件的某个文件，在EOF跟EOF之间加入删除代码，记住这里对应的是固件的文件路径，比如： rm -rf /etc/config/luci
 cat >>$DELETE <<-EOF
 EOF
+
+# H3C Magic NX30 Pro: 与 tojbk/mt798x (openwrt-21.02) 分区布局对齐校验
+# 核实结果(2026-12-30): 两边一致 BL2 0x0/0x100000, u-boot-env 0x100000/0x80000, Factory 0x180000/0x200000,
+# FIP 0x380000/0x200000, ubi 0x580000/0x4000000(64MiB), 其后 mtdoops 0x4580000/0x100000, crash 0x4680000/0x100000,
+# crash_log 0x4780000/0x100000, log 0x4880000/0x100000, cfg 0x4980000/0x400000, data 0x4d80000/0x3280000;
+# 均为 NMBM; IMAGE_SIZE 65536k, BLOCKSIZE 128k, PAGESIZE 2048, KERNEL_IN_UBI, UBINIZE_OPTS -E 5。
+# 唯一镜像差异: tojbk 有 factory.bin(append-ubi) 供 U-Boot 刷入, Lede 只有 sysupgrade.bin; 下面补上,
+# 并在上游布局漂移时让编译直接失败, 避免刷出与 U-Boot 分区不匹配的不可启动固件。
+python3 - <<'PYEOF'
+import pathlib, re, sys
+dts = pathlib.Path("target/linux/mediatek/dts/mt7981b-h3c-magic-nx30-pro.dts")
+mk = pathlib.Path("target/linux/mediatek/image/filogic.mk")
+if dts.exists() and mk.exists():
+    d = dts.read_text()
+    expected = ["mediatek,nmbm", "reg = <0x0 0x100000>", "reg = <0x100000 0x80000>", "reg = <0x180000 0x200000>", "reg = <0x380000 0x200000>", "reg = <0x580000 0x4000000>", "reg = <0x4580000 0x100000>", "reg = <0x4680000 0x100000>", "reg = <0x4780000 0x100000>", "reg = <0x4880000 0x100000>", "reg = <0x4980000 0x400000>", "reg = <0x4d80000 0x3280000>"]
+    missing = [x for x in expected if x not in d]
+    if missing:
+        sys.exit("NX30 Pro DTS 分区与 tojbk/mt798x 不一致, 缺少: " + ", ".join(missing))
+    text = mk.read_text()
+    m = re.search(r"define Device/h3c_magic-nx30-pro\n.*?^endef", text, re.M | re.S)
+    if not m:
+        sys.exit("filogic.mk 未找到 h3c_magic-nx30-pro")
+    block = m.group(0)
+    for x in ["BLOCKSIZE := 128k", "PAGESIZE := 2048", "KERNEL_IN_UBI := 1", "UBINIZE_OPTS := -E 5", "IMAGE_SIZE := 65536k"]:
+        if x not in block:
+            sys.exit("NX30 Pro 镜像参数不一致, 缺少: " + x)
+    if "IMAGE/factory.bin" not in block:
+        new = block.replace("IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata\n", "IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata\n\tIMAGE/factory.bin := append-ubi\n")
+        if new == block:
+            sys.exit("NX30 Pro sysupgrade 行格式变化, 无法添加 factory.bin")
+        mk.write_text(text[:m.start()] + new + text[m.end():])
+    print("NX30 Pro 分区校验通过 (ubi 0x580000/0x4000000, NMBM, IMAGE_SIZE 65536k), factory.bin 已就绪")
+PYEOF
