@@ -4,24 +4,16 @@ START=99
 
 start() {
     echo "Starting services..."
-    /etc/init.d/system restart
-    /etc/init.d/uhttpd restart
-    /etc/init.d/network restart
-    /etc/init.d/dnsmasq restart
-
-    # 重新加载无线配置
-    [ -f "/etc/config/wireless" ] && wifi reload
-
-    # 清理 LuCI 缓存
+    # NX30 Pro (MT7981/mt76) fix: do NOT restart system/uhttpd/network/
+    # dnsmasq or reload wifi at S99 on every boot. The network is already
+    # up by then; restarting it here coincided with the device becoming
+    # unreachable (no ping, no wifi) about a minute after boot, on every
+    # power cycle. Keep only cache cleanup and the custom hook below.
     rm -rf /tmp/luci-*cache* > /dev/null 2>&1
-
-    # 确保每周一凌晨1点清理 LuCI 缓存
-    if ! grep -q "/tmp/luci-\*cache\*" /etc/crontabs/root; then
+    if ! grep -q "/tmp/luci-\*cache\*" /etc/crontabs/root 2>/dev/null; then
         echo "0 1 * * 1 rm -rf /tmp/luci-*cache* > /dev/null 2>&1" >> /etc/crontabs/root
         /etc/init.d/cron restart
     fi
-
-    # 执行自定义脚本
     [ -f "/etc/scripts_reboot" ] && /etc/scripts_reboot
 }
 
